@@ -1,0 +1,265 @@
+from grafo import Grafo
+from aplicacoes import GrafoSocial, GrafoDependencias, GrafoCidades
+import os
+
+def limpar_tela():
+    """Limpa a tela do terminal."""
+    os.system('cls' if os.name == 'nt' else 'clear')
+
+def mostrar_cabecalho(titulo):
+    """Exibe cabeçalho formatado."""
+    print("\n" + "="*60)
+    print(titulo.center(60))
+    print("="*60)
+
+def pausar():
+    """Pausa a execução até o usuário pressionar Enter."""
+    input("\nPressione Enter para continuar...")
+
+def exemplo_grafo_basico():
+    """Exemplo básico de uso do grafo genérico."""
+    limpar_tela()
+    mostrar_cabecalho("EXEMPLO: GRAFO BÁSICO")
+    
+    print("1. Criando grafo não-direcionado...")
+    grafo = Grafo(direcionado=False)
+    
+    print("2. Adicionando vértices...")
+    for letra in 'ABCDEF':
+        grafo.adicionar_vertice(letra)
+    
+    print("3. Adicionando arestas...")
+    arestas = [
+        ('A', 'B', 4), ('A', 'C', 2), ('B', 'D', 5),
+        ('C', 'D', 8), ('C', 'E', 3), ('D', 'F', 6),
+        ('E', 'F', 1)
+    ]
+    
+    for origem, destino, peso in arestas:
+        grafo.adicionar_aresta(origem, destino, peso)
+    
+    print("\n4. Visualizando grafo:")
+    grafo.exibir_grafo()
+    
+    print("\n5. Executando BFS a partir de 'A':")
+    bfs_result = grafo.bfs('A')
+    if bfs_result:
+        print(f"   Ordem: {' → '.join(bfs_result['ordem'])}")
+        print("   Níveis:", bfs_result['niveis'])
+    
+    print("\n6. Executando Dijkstra de 'A' para 'F':")
+    dijkstra_result = grafo.dijkstra('A', 'F')
+    if dijkstra_result and 'caminho' in dijkstra_result:
+        print(f"   Caminho: {' → '.join(dijkstra_result['caminho'])}")
+        print(f"   Distância total: {dijkstra_result['distancia_total']}")
+    
+    pausar()
+
+def exemplo_grafo_social():
+    """Exemplo de grafo social."""
+    limpar_tela()
+    mostrar_cabecalho("EXEMPLO: REDE SOCIAL")
+    
+    rede = GrafoSocial()
+    
+    print("Adicionando usuários...")
+    usuarios = [
+        (1, "Alice"),
+        (2, "Bob"),
+        (3, "Carol"),
+        (4, "David"),
+        (5, "Eva"),
+        (6, "Frank"),
+        (7, "Grace"),
+        (8, "Henry")
+    ]
+    
+    for id_user, nome in usuarios:
+        rede.adicionar_usuario(id_user, nome)
+    
+    print("\nEstabelecendo amizades...")
+    amizades = [
+        (1, 2), (1, 3), (1, 4),
+        (2, 3), (2, 5),
+        (3, 6),
+        (4, 7),
+        (5, 8),
+        (6, 7), (6, 8)
+    ]
+    
+    for u1, u2 in amizades:
+        rede.adicionar_amizade(u1, u2)
+    
+    print("\nVisualizando rede social:")
+    rede.exibir_rede()
+    
+    print("\nSugestões de amigos para Alice (ID: 1):")
+    sugestoes = rede.sugerir_amigos(1)
+    for id_user, nome, amigos_comum in sugestoes:
+        print(f"   • {nome} ({amigos_comum} amigos em comum)")
+    
+    print(f"\nDistância social entre Alice e Henry: {rede.distancia_social(1, 8)}")
+    
+    pausar()
+
+def exemplo_grafo_dependencias():
+    """Exemplo de grafo de dependências."""
+    limpar_tela()
+    mostrar_cabecalho("EXEMPLO: DEPENDÊNCIAS DE PROJETO")
+    
+    projeto = GrafoDependencias()
+    
+    print("Definindo tarefas do projeto...")
+    tarefas = [
+        ('A', "Análise de requisitos", 5),
+        ('B', "Design do sistema", 7),
+        ('C', "Desenvolvimento frontend", 10),
+        ('D', "Desenvolvimento backend", 12),
+        ('E', "Testes unitários", 8),
+        ('F', "Integração", 4),
+        ('G', "Testes de sistema", 6),
+        ('H', "Documentação", 3),
+        ('I', "Deploy", 2)
+    ]
+    
+    for id_tarefa, descricao, duracao in tarefas:
+        projeto.adicionar_tarefa(id_tarefa, descricao, duracao)
+    
+    print("\nDefinindo dependências...")
+    dependencias = [
+        ('A', 'B'),  # Análise → Design
+        ('B', 'C'),  # Design → Frontend
+        ('B', 'D'),  # Design → Backend
+        ('C', 'E'),  # Frontend → Testes unitários
+        ('D', 'E'),  # Backend → Testes unitários
+        ('E', 'F'),  # Testes unitários → Integração
+        ('F', 'G'),  # Integração → Testes sistema
+        ('G', 'I'),  # Testes sistema → Deploy
+        ('A', 'H'),  # Análise → Documentação
+        ('H', 'I')   # Documentação → Deploy
+    ]
+    
+    for antecessor, sucessor in dependencias:
+        projeto.adicionar_dependencia(antecessor, sucessor)
+    
+    print("\nPlano do projeto:")
+    projeto.exibir_plano_projeto()
+    
+    pausar()
+
+def exemplo_grafo_cidades():
+    """Exemplo de grafo de cidades."""
+    limpar_tela()
+    mostrar_cabecalho("EXEMPLO: MAPA DE CIDADES")
+    
+    mapa = GrafoCidades()
+    
+    print("Adicionando cidades...")
+    cidades = [
+        ('SP', "São Paulo", 12300000),
+        ('RJ', "Rio de Janeiro", 6748000),
+        ('BH', "Belo Horizonte", 2531000),
+        ('BSB', "Brasília", 3055000),
+        ('CTBA', "Curitiba", 1946000),
+        ('POA', "Porto Alegre", 1483000),
+        ('SL', "Salvador", 2887000),
+        ('FOR', "Fortaleza", 2686000)
+    ]
+    
+    for id_cidade, nome, populacao in cidades:
+        mapa.adicionar_cidade(id_cidade, nome, populacao)
+    
+    print("\nAdicionando rotas...")
+    rotas = [
+        ('SP', 'RJ', 430, 6),
+        ('SP', 'BH', 586, 8),
+        ('SP', 'CTBA', 408, 5),
+        ('RJ', 'BH', 434, 6),
+        ('BH', 'BSB', 716, 10),
+        ('BSB', 'CTBA', 1366, 16),
+        ('CTBA', 'POA', 714, 9),
+        ('POA', 'SL', 3210, 40),
+        ('SL', 'FOR', 2223, 28),
+        ('FOR', 'BSB', 2200, 27)
+    ]
+    
+    for cidade1, cidade2, distancia, tempo in rotas:
+        mapa.adicionar_rota(cidade1, cidade2, distancia, tempo)
+    
+    print("\nMapa de cidades:")
+    mapa.exibir_mapa()
+    
+    pausar()
+
+def menu_principal():
+    """Menu principal interativo."""
+    while True:
+        limpar_tela()
+        mostrar_cabecalho("TRABALHO - ESTRUTURA DE DADOS: GRAFOS")
+        print("Autor: [Seu Nome]")
+        print("Matrícula: [Sua Matrícula]")
+        print("Professor: Anderson Soares")
+        print("\nEscolha uma demonstração:")
+        print("1. Grafo Básico (Operações Fundamentais)")
+        print("2. Rede Social (Grafo Social)")
+        print("3. Gerenciamento de Projetos (Grafo de Dependências)")
+        print("4. Mapa de Cidades (Grafo de Rotas)")
+        print("5. Executar TODOS os exemplos")
+        print("0. Sair")
+        print("="*60)
+        
+        opcao = input("\nOpção: ").strip()
+        
+        if opcao == '1':
+            exemplo_grafo_basico()
+        elif opcao == '2':
+            exemplo_grafo_social()
+        elif opcao == '3':
+            exemplo_grafo_dependencias()
+        elif opcao == '4':
+            exemplo_grafo_cidades()
+        elif opcao == '5':
+            exemplo_grafo_basico()
+            exemplo_grafo_social()
+            exemplo_grafo_dependencias()
+            exemplo_grafo_cidades()
+            print("\n✓ Todas as demonstrações foram executadas!")
+            pausar()
+        elif opcao == '0':
+            print("\nObrigado por usar o sistema!")
+            break
+        else:
+            print("\nOpção inválida!")
+            pausar()
+
+def executar_testes():
+    """Executa testes automatizados."""
+    print("Executando testes...")
+    
+    # Teste 1: Grafo básico
+    g = Grafo(direcionado=False)
+    g.adicionar_vertice('A')
+    g.adicionar_vertice('B')
+    g.adicionar_aresta('A', 'B', 5)
+    assert g.possui_aresta('A', 'B') == True
+    assert g.possui_aresta('B', 'A') == True  # Não-direcionado
+    
+    # Teste 2: Remoção
+    g.remover_aresta('A', 'B')
+    assert g.possui_aresta('A', 'B') == False
+    
+    # Teste 3: Grafo direcionado
+    g2 = Grafo(direcionado=True)
+    g2.adicionar_aresta('X', 'Y')
+    assert g2.possui_aresta('X', 'Y') == True
+    assert g2.possui_aresta('Y', 'X') == False  # Direcionado
+    
+    print("✓ Todos os testes passaram!")
+
+if __name__ == "__main__":
+    # Executa testes rápidos
+    executar_testes()
+    pausar()
+    
+    # Inicia menu principal
+    menu_principal()
