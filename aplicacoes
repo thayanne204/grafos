@@ -1,0 +1,260 @@
+"""
+aplicacoes.py
+Aplicações temáticas usando grafos.
+"""
+
+from grafo import Grafo
+import json
+
+class GrafoSocial:
+    """Aplicação: Rede Social usando grafo."""
+    
+    def __init__(self):
+        self.grafo = Grafo(direcionado=False)
+        self.usuarios = {}
+    
+    def adicionar_usuario(self, id_usuario, nome):
+        """Adiciona um usuário à rede social."""
+        self.usuarios[id_usuario] = nome
+        self.grafo.adicionar_vertice(id_usuario)
+        print(f"✓ Usuário '{nome}' ({id_usuario}) adicionado.")
+    
+    def adicionar_amizade(self, usuario1, usuario2):
+        """Adiciona uma amizade entre dois usuários."""
+        if usuario1 in self.usuarios and usuario2 in self.usuarios:
+            self.grafo.adicionar_aresta(usuario1, usuario2)
+            nome1 = self.usuarios[usuario1]
+            nome2 = self.usuarios[usuario2]
+            print(f"✓ Amizade entre '{nome1}' e '{nome2}' estabelecida.")
+    
+    def sugerir_amigos(self, usuario, max_sugestoes=5):
+        """Sugere amigos com base em amigos em comum."""
+        if usuario not in self.grafo.vertices:
+            return []
+        
+        amigos = set(v for v, _ in self.grafo.obter_vizinhos(usuario))
+        sugestoes = {}
+        
+        for amigo in amigos:
+            for amigo_do_amigo, _ in self.grafo.obter_vizinhos(amigo):
+                if (amigo_do_amigo != usuario and 
+                    amigo_do_amigo not in amigos and
+                    amigo_do_amigo in self.usuarios):
+                    
+                    if amigo_do_amigo not in sugestoes:
+                        sugestoes[amigo_do_amigo] = 0
+                    sugestoes[amigo_do_amigo] += 1
+        
+        # Ordena por número de amigos em comum
+        ranking = sorted(sugestoes.items(), key=lambda x: x[1], reverse=True)
+        
+        return [(id_user, self.usuarios[id_user], count) 
+                for id_user, count in ranking[:max_sugestoes]]
+    
+    def distancia_social(self, usuario1, usuario2):
+        """Calcula a distância social entre dois usuários (BFS)."""
+        if usuario1 == usuario2:
+            return 0
+        
+        bfs_result = self.grafo.bfs(usuario1)
+        if not bfs_result or usuario2 not in bfs_result['niveis']:
+            return -1  # Não conectados
+        
+        return bfs_result['niveis'][usuario2]
+    
+    def exibir_rede(self):
+        """Exibe a rede social."""
+        print("\n" + "="*50)
+        print("REDE SOCIAL")
+        print("="*50)
+        
+        for id_user, nome in self.usuarios.items():
+            amigos = self.grafo.obter_vizinhos(id_user)
+            if amigos:
+                nomes_amigos = [self.usuarios.get(amigo_id, amigo_id) 
+                               for amigo_id, _ in amigos]
+                print(f"{nome}: {', '.join(nomes_amigos)}")
+            else:
+                print(f"{nome}: Sem amigos")
+        
+        componentes = self.grafo.componentes_conexas()
+        print(f"\nComponentes conexas: {len(componentes)}")
+        for i, comp in enumerate(componentes, 1):
+            nomes = [self.usuarios.get(id_u, id_u) for id_u in comp]
+            print(f"  Componente {i}: {', '.join(nomes)}")
+        print("="*50)
+
+
+class GrafoDependencias:
+    """Aplicação: Gerenciamento de dependências entre tarefas."""
+    
+    def __init__(self):
+        self.grafo = Grafo(direcionado=True)
+        self.tarefas = {}
+    
+    def adicionar_tarefa(self, id_tarefa, descricao, duracao=1):
+        """Adiciona uma tarefa."""
+        self.tarefas[id_tarefa] = {
+            'descricao': descricao,
+            'duracao': duracao
+        }
+        self.grafo.adicionar_vertice(id_tarefa)
+    
+    def adicionar_dependencia(self, tarefa_antecessora, tarefa_sucessora):
+        """Adiciona dependência entre tarefas."""
+        self.grafo.adicionar_aresta(tarefa_antecessora, tarefa_sucessora)
+    
+    def detectar_ciclos(self):
+        """Detecta se há ciclos nas dependências."""
+        ordenacao = self.grafo.ordenacao_topologica()
+        return ordenacao is None
+    
+    def obter_ordenacao_topologica(self):
+        """Retorna ordem de execução das tarefas."""
+        return self.grafo.ordenacao_topologica()
+    
+    def calcular_caminho_critico(self):
+        """Calcula o caminho crítico do projeto."""
+        if self.detectar_ciclos():
+            print("ERRO: O grafo contém ciclos!")
+            return None
+        
+        ordenacao = self.obter_ordenacao_topologica()
+        if not ordenacao:
+            return None
+        
+        # Calcula tempo mais cedo
+        tempo_mais_cedo = {tarefa: 0 for tarefa in self.tarefas}
+        
+        for tarefa in ordenacao:
+            for dependente, _ in self.grafo.obter_vizinhos(tarefa):
+                tempo_previsto = tempo_mais_cedo[tarefa] + self.tarefas[tarefa]['duracao']
+                if tempo_previsto > tempo_mais_cedo[dependente]:
+                    tempo_mais_cedo[dependente] = tempo_previsto
+        
+        # Calcula tempo mais tarde
+        tempo_mais_tarde = {tarefa: float('inf') for tarefa in self.tarefas}
+        tempo_total = max(tempo_mais_cedo.values()) + max(
+            self.tarefas[t]['duracao'] for t in self.tarefas
+        )
+        
+        for tarefa in reversed(ordenacao):
+            sucessores = self.grafo.obter_vizinhos(tarefa)
+            if not sucessores:
+                tempo_mais_tarde[tarefa] = tempo_total - self.tarefas[tarefa]['duracao']
+            else:
+                tempo_mais_tarde[tarefa] = min(
+                    tempo_mais_tarde[s] - self.tarefas[tarefa]['duracao']
+                    for s, _ in sucessores
+                )
+        
+        # Identifica tarefas críticas
+        tarefas_criticas = []
+        for tarefa in ordenacao:
+            folga = tempo_mais_tarde[tarefa] - tempo_mais_cedo[tarefa]
+            if folga == 0:
+                tarefas_criticas.append(tarefa)
+        
+        return {
+            'ordenacao': ordenacao,
+            'tempo_total': tempo_total,
+            'tarefas_criticas': tarefas_criticas,
+            'tempo_cedo': tempo_mais_cedo,
+            'tempo_tarde': tempo_mais_tarde
+        }
+    
+    def exibir_plano_projeto(self):
+        """Exibe plano completo do projeto."""
+        print("\n" + "="*60)
+        print("PLANO DO PROJETO - DEPENDÊNCIAS DE TAREFAS")
+        print("="*60)
+        
+        # Verifica ciclos
+        if self.detectar_ciclos():
+            print("⚠️  ALERTA: CICLO DETECTADO! O projeto não pode ser executado.")
+            return
+        
+        # Ordenação topológica
+        ordenacao = self.obter_ordenacao_topologica()
+        print(f"\nOrdem de execução: {' → '.join(ordenacao)}")
+        
+        # Caminho crítico
+        caminho_critico = self.calcular_caminho_critico()
+        if caminho_critico:
+            print(f"\nTempo total do projeto: {caminho_critico['tempo_total']} unidades")
+            print(f"Tarefas críticas: {', '.join(caminho_critico['tarefas_criticas'])}")
+        
+        # Dependências
+        print("\nDEPENDÊNCIAS:")
+        for tarefa in self.tarefas:
+            dependencias = self.grafo.obter_vizinhos(tarefa)
+            if dependencias:
+                deps_str = ', '.join([d for d, _ in dependencias])
+                desc = self.tarefas[tarefa]['descricao']
+                print(f"• {tarefa} ({desc}) → [{deps_str}]")
+        print("="*60)
+
+
+class GrafoCidades:
+    """Aplicação: Mapa de cidades com rotas."""
+    
+    def __init__(self):
+        self.grafo = Grafo(direcionado=False)
+        self.cidades = {}
+    
+    def adicionar_cidade(self, id_cidade, nome, populacao=0):
+        """Adiciona uma cidade ao mapa."""
+        self.cidades[id_cidade] = {
+            'nome': nome,
+            'populacao': populacao
+        }
+        self.grafo.adicionar_vertice(id_cidade)
+    
+    def adicionar_rota(self, cidade1, cidade2, distancia, tempo_estimado=None):
+        """Adiciona uma rota entre cidades."""
+        peso = distancia
+        if tempo_estimado:
+            peso = (distancia, tempo_estimado)
+        
+        self.grafo.adicionar_aresta(cidade1, cidade2, peso)
+    
+    def menor_caminho(self, origem, destino, criterio='distancia'):
+        """Encontra o menor caminho entre duas cidades."""
+        if criterio == 'distancia':
+            return self.grafo.dijkstra(origem, destino)
+        else:
+            # Implementação para outros critérios
+            pass
+    
+    def rota_turistica(self, cidades_visitar):
+        """Sugere uma rota turística otimizada."""
+        # Implementação do caixeiro viajante simplificado
+        pass
+    
+    def exibir_mapa(self):
+        """Exibe o mapa de cidades e rotas."""
+        print("\n" + "="*60)
+        print("MAPA DE CIDADES E ROTAS")
+        print("="*60)
+        
+        for id_cidade, info in self.cidades.items():
+            nome = info['nome']
+            rotas = self.grafo.obter_vizinhos(id_cidade)
+            
+            if rotas:
+                rotas_str = []
+                for cidade_dest, peso in rotas:
+                    nome_dest = self.cidades.get(cidade_dest, {}).get('nome', cidade_dest)
+                    if isinstance(peso, tuple):
+                        dist, tempo = peso
+                        rotas_str.append(f"{nome_dest} ({dist}km, {tempo}h)")
+                    else:
+                        rotas_str.append(f"{nome_dest} ({peso}km)")
+                
+                print(f"📍 {nome}:")
+                for rota in rotas_str:
+                    print(f"   → {rota}")
+            else:
+                print(f"📍 {nome}: Sem rotas disponíveis")
+        
+        print("="*60)
