@@ -1,0 +1,339 @@
+from collections import deque
+import heapq
+
+class Grafo:
+    """
+    Implementação genérica de grafo usando lista de adjacência.
+    Suporta grafos direcionados e não-direcionados, com ou sem pesos.
+    """
+    
+    def __init__(self, direcionado=False):
+        """
+        Inicializa um grafo vazio.
+        
+        Args:
+            direcionado (bool): Se True, grafo é direcionado (padrão: False)
+        """
+        self.vertices = {}  # {vértice: [(vizinho, peso), ...]}
+        self.direcionado = direcionado
+    
+    # ========== OPERAÇÕES BÁSICAS ==========
+    
+    def adicionar_vertice(self, vertice):
+        """Adiciona um vértice ao grafo."""
+        if vertice not in self.vertices:
+            self.vertices[vertice] = []
+            return True
+        return False
+    
+    def adicionar_aresta(self, origem, destino, peso=1):
+        """Adiciona uma aresta entre dois vértices."""
+        if origem not in self.vertices:
+            self.adicionar_vertice(origem)
+        if destino not in self.vertices:
+            self.adicionar_vertice(destino)
+        
+        self.vertices[origem].append((destino, peso))
+        
+        if not self.direcionado and origem != destino:
+            self.vertices[destino].append((origem, peso))
+        
+        return True
+    
+    def remover_vertice(self, vertice):
+        """Remove um vértice e todas as arestas conectadas."""
+        if vertice not in self.vertices:
+            return False
+        
+        del self.vertices[vertice]
+        
+        for v in self.vertices:
+            self.vertices[v] = [(viz, p) for viz, p in self.vertices[v] if viz != vertice]
+        
+        return True
+    
+    def remover_aresta(self, origem, destino):
+        """Remove uma aresta entre dois vértices."""
+        if origem not in self.vertices or destino not in self.vertices:
+            return False
+        
+        antes = len(self.vertices[origem])
+        self.vertices[origem] = [(v, p) for v, p in self.vertices[origem] if v != destino]
+        removida = len(self.vertices[origem]) < antes
+        
+        if not self.direcionado:
+            self.vertices[destino] = [(v, p) for v, p in self.vertices[destino] if v != origem]
+        
+        return removida
+    
+    # ========== CONSULTAS ==========
+    
+    def obter_vizinhos(self, vertice):
+        """Retorna lista de vizinhos de um vértice."""
+        return self.vertices.get(vertice, [])
+    
+    def obter_vertices(self):
+        """Retorna lista de todos os vértices."""
+        return list(self.vertices.keys())
+    
+    def possui_aresta(self, origem, destino):
+        """Verifica se existe aresta entre dois vértices."""
+        if origem not in self.vertices:
+            return False
+        return any(vizinho == destino for vizinho, _ in self.vertices[origem])
+    
+    def get_peso(self, origem, destino):
+        """Retorna o peso da aresta entre dois vértices."""
+        for vizinho, peso in self.vertices.get(origem, []):
+            if vizinho == destino:
+                return peso
+        return None
+    
+    # ========== ALGORITMOS AVANÇADOS ==========
+    
+    def bfs(self, inicio):
+        """Busca em Largura (BFS). Retorna ordem de visita e níveis."""
+        if inicio not in self.vertices:
+            return None
+        
+        visitados = set()
+        fila = deque([inicio])
+        ordem = []
+        niveis = {inicio: 0}
+        pais = {inicio: None}
+        
+        while fila:
+            atual = fila.popleft()
+            
+            if atual not in visitados:
+                visitados.add(atual)
+                ordem.append(atual)
+                
+                for vizinho, _ in sorted(self.obter_vizinhos(atual)):
+                    if vizinho not in visitados and vizinho not in fila:
+                        fila.append(vizinho)
+                        niveis[vizinho] = niveis[atual] + 1
+                        pais[vizinho] = atual
+        
+        return {
+            'ordem': ordem,
+            'niveis': niveis,
+            'pais': pais
+        }
+    
+    def dfs(self, inicio):
+        """Busca em Profundidade (DFS)."""
+        if inicio not in self.vertices:
+            return None
+        
+        visitados = set()
+        ordem = []
+        tempos = {'descoberta': {}, 'finalizacao': {}}
+        tempo = [0]
+        pais = {inicio: None}
+        
+        def dfs_visita(v):
+            tempo[0] += 1
+            tempos['descoberta'][v] = tempo[0]
+            visitados.add(v)
+            ordem.append(v)
+            
+            for vizinho, _ in sorted(self.obter_vizinhos(v)):
+                if vizinho not in visitados:
+                    pais[vizinho] = v
+                    dfs_visita(vizinho)
+            
+            tempo[0] += 1
+            tempos['finalizacao'][v] = tempo[0]
+        
+        dfs_visita(inicio)
+        
+        return {
+            'ordem': ordem,
+            'tempos': tempos,
+            'pais': pais
+        }
+    
+    def dijkstra(self, origem, destino=None):
+        """
+        Algoritmo de Dijkstra para menor caminho com pesos não-negativos.
+        """
+        if origem not in self.vertices:
+            return None
+        
+        distancias = {v: float('inf') for v in self.vertices}
+        predecessores = {v: None for v in self.vertices}
+        distancias[origem] = 0
+        
+        heap = [(0, origem)]
+        
+        while heap:
+            dist_atual, atual = heapq.heappop(heap)
+            
+            if dist_atual > distancias[atual]:
+                continue
+            
+            for vizinho, peso in self.obter_vizinhos(atual):
+                nova_distancia = dist_atual + peso
+                
+                if nova_distancia < distancias[vizinho]:
+                    distancias[vizinho] = nova_distancia
+                    predecessores[vizinho] = atual
+                    heapq.heappush(heap, (nova_distancia, vizinho))
+        
+        resultados = {
+            'distancias': distancias,
+            'predecessores': predecessores
+        }
+        
+        if destino and destino in distancias:
+            caminho = []
+            atual = destino
+            
+            while atual is not None:
+                caminho.insert(0, atual)
+                atual = predecessores[atual]
+            
+            resultados['caminho'] = caminho
+            resultados['distancia_total'] = distancias[destino]
+        
+        return resultados
+    
+    def bellman_ford(self, origem):
+        """
+        Algoritmo de Bellman-Ford para menor caminho com pesos negativos.
+        Detecta ciclos negativos.
+        """
+        if origem not in self.vertices:
+            return None
+        
+        distancias = {v: float('inf') for v in self.vertices}
+        predecessores = {v: None for v in self.vertices}
+        distancias[origem] = 0
+        
+        arestas = []
+        for u in self.vertices:
+            for v, peso in self.vertices[u]:
+                arestas.append((u, v, peso))
+        
+        # Relaxamento |V| - 1 vezes
+        for _ in range(len(self.vertices) - 1):
+            atualizado = False
+            for u, v, peso in arestas:
+                if distancias[u] + peso < distancias[v]:
+                    distancias[v] = distancias[u] + peso
+                    predecessores[v] = u
+                    atualizado = True
+            if not atualizado:
+                break
+        
+        # Verifica ciclos negativos
+        ciclo_negativo = False
+        for u, v, peso in arestas:
+            if distancias[u] + peso < distancias[v]:
+                ciclo_negativo = True
+                break
+        
+        return {
+            'distancias': distancias,
+            'predecessores': predecessores,
+            'ciclo_negativo': ciclo_negativo
+        }
+    
+    def componentes_conexas(self):
+        """Encontra todas as componentes conexas do grafo."""
+        if self.direcionado:
+            return self._componentes_fortemente_conexas()
+        else:
+            return self._componentes_conexas_nao_direcionado()
+    
+    def _componentes_conexas_nao_direcionado(self):
+        """Componentes conexas para grafos não-direcionados."""
+        visitados = set()
+        componentes = []
+        
+        for vertice in self.vertices:
+            if vertice not in visitados:
+                componente = []
+                fila = deque([vertice])
+                
+                while fila:
+                    atual = fila.popleft()
+                    if atual not in visitados:
+                        visitados.add(atual)
+                        componente.append(atual)
+                        
+                        for vizinho, _ in self.obter_vizinhos(atual):
+                            if vizinho not in visitados:
+                                fila.append(vizinho)
+                
+                componentes.append(componente)
+        
+        return componentes
+    
+    def ordenacao_topologica(self):
+        """Ordenação topológica para DAGs (grafo direcionado acíclico)."""
+        if not self.direcionado:
+            return None
+        
+        grau_entrada = {v: 0 for v in self.vertices}
+        for u in self.vertices:
+            for v, _ in self.vertices[u]:
+                grau_entrada[v] += 1
+        
+        fila = deque([v for v in self.vertices if grau_entrada[v] == 0])
+        ordenacao = []
+        
+        while fila:
+            u = fila.popleft()
+            ordenacao.append(u)
+            
+            for v, _ in self.vertices[u]:
+                grau_entrada[v] -= 1
+                if grau_entrada[v] == 0:
+                    fila.append(v)
+        
+        if len(ordenacao) != len(self.vertices):
+            return None  # Há ciclo
+        
+        return ordenacao
+    
+    # ========== VISUALIZAÇÃO ==========
+    
+    def exibir_grafo(self):
+        """Exibe representação textual do grafo."""
+        print(f"\n{'='*50}")
+        print(f"GRAFO ({'DIRECIONADO' if self.direcionado else 'NÃO-DIRECIONADO'})")
+        print(f"{'='*50}")
+        
+        if not self.vertices:
+            print("Grafo vazio")
+            return
+        
+        for vertice in sorted(self.vertices.keys()):
+            vizinhos = self.vertices[vertice]
+            if vizinhos:
+                vizinhos_str = ", ".join([f"{v}({p})" for v, p in vizinhos])
+                print(f"{vertice}: → {vizinhos_str}")
+            else:
+                print(f"{vertice}: → Sem vizinhos")
+        
+        print(f"\nRESUMO:")
+        print(f"• Vértices: {len(self.vertices)}")
+        arestas = sum(len(vizinhos) for vizinhos in self.vertices.values())
+        if not self.direcionado:
+            arestas //= 2
+        print(f"• Arestas: {arestas}")
+        print(f"{'='*50}")
+    
+    def to_dict(self):
+        """Converte grafo para dicionário (útil para JSON)."""
+        return {
+            'direcionado': self.direcionado,
+            'vertices': list(self.vertices.keys()),
+            'arestas': [
+                {'origem': u, 'destino': v, 'peso': p}
+                for u in self.vertices
+                for v, p in self.vertices[u]
+            ]
+        }
